@@ -53,6 +53,31 @@ class DashboardTest(unittest.TestCase):
         self.assertIn("Recent Trades", html)
         self.assertIn("SPY Backtest", html)
 
+    def test_dashboard_html_can_embed_auto_refresh(self) -> None:
+        snapshots = [
+            PortfolioSnapshot(
+                timestamp=datetime(2025, 1, 2),
+                cash=10_000,
+                equity=10_500,
+                position_qty=10,
+                avg_price=500.0,
+                last_price=505.0,
+                exposure=0.45,
+            )
+        ]
+        html = render_dashboard_html(
+            title="SPY Auto Refresh",
+            subtitle="Test refresh",
+            symbol="SPY",
+            starting_cash=10_000.0,
+            snapshots=snapshots,
+            trades=[],
+            config=BotConfig(),
+            auto_refresh_seconds=12,
+        )
+        self.assertIn('http-equiv="refresh" content="12"', html)
+        self.assertIn("ogni 12s", html)
+
     def test_write_dashboard_html_creates_file(self) -> None:
         with tempfile.TemporaryDirectory() as tmp_dir:
             output = Path(tmp_dir) / "dashboard.html"

@@ -86,6 +86,7 @@ def render_dashboard_html(
     trades: Sequence[TradeFill],
     config: BotConfig,
     risk_state: RiskState | None = None,
+    auto_refresh_seconds: int | None = None,
 ) -> str:
     if not snapshots:
         raise RuntimeError("Servono snapshot per costruire la dashboard.")
@@ -111,11 +112,20 @@ def render_dashboard_html(
         elif latest.position_qty < 0 and risk_state.trailing_low_price is not None:
             trailing_text = _currency(risk_state.trailing_low_price * (1 + config.risk.trailing_stop_pct))
 
+    refresh_meta = ""
+    refresh_badge = "<div class='meta-chip'>Refresh browser: manuale</div>"
+    if auto_refresh_seconds and auto_refresh_seconds > 0:
+        refresh_meta = f'  <meta http-equiv="refresh" content="{auto_refresh_seconds}">\n'
+        refresh_badge = f"<div class='meta-chip'>Refresh browser: ogni {auto_refresh_seconds}s</div>"
+
     return f"""<!doctype html>
 <html lang="it">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+{refresh_meta}  <meta http-equiv="cache-control" content="no-cache, no-store, must-revalidate">
+  <meta http-equiv="pragma" content="no-cache">
+  <meta http-equiv="expires" content="0">
   <title>{escape(title)}</title>
   <style>
     :root {{
@@ -368,6 +378,7 @@ def render_dashboard_html(
         <div class="meta-chip">Ultimo update: {escape(latest.timestamp.isoformat())}</div>
         <div class="meta-chip">Trade registrati: {len(trades)}</div>
         <div class="meta-chip">Trailing stop attivo: {escape(trailing_text)}</div>
+        {refresh_badge}
       </div>
     </section>
 
@@ -481,7 +492,12 @@ def write_dashboard_html(output_path: str | Path, html: str) -> Path:
     return destination
 
 
-def write_backtest_dashboard(report: BacktestReport, config: BotConfig, output_path: str | Path) -> Path:
+def write_backtest_dashboard(
+    report: BacktestReport,
+    config: BotConfig,
+    output_path: str | Path,
+    auto_refresh_seconds: int | None = None,
+) -> Path:
     html = render_dashboard_html(
         title=f"{report.symbol} Backtest",
         subtitle="Vista locale delle performance del modello trend-following su equity curve, drawdown e attività di trading.",
@@ -490,6 +506,7 @@ def write_backtest_dashboard(report: BacktestReport, config: BotConfig, output_p
         snapshots=report.snapshots,
         trades=report.trades,
         config=config,
+        auto_refresh_seconds=auto_refresh_seconds,
     )
     return write_dashboard_html(output_path, html)
 
@@ -503,6 +520,7 @@ def write_paper_dashboard(
     config: BotConfig,
     output_path: str | Path,
     risk_state: RiskState | None = None,
+    auto_refresh_seconds: int | None = None,
 ) -> Path:
     html = render_dashboard_html(
         title=f"{symbol} Paper Account",
@@ -513,5 +531,6 @@ def write_paper_dashboard(
         trades=trades,
         config=config,
         risk_state=risk_state,
+        auto_refresh_seconds=auto_refresh_seconds,
     )
     return write_dashboard_html(output_path, html)
